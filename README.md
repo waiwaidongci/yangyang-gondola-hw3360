@@ -7,6 +7,8 @@
 | 晨间补水台账 | 导入 UTF-8 CSV，校验日期连续性与实测、留出、待预测区段，保存输入快照 |
 | 季节平滑配置 | 设置水平、趋势、季节系数与早班备水上限，异步执行预测和滚动回测 |
 | 七日备水交班单 | 查看点预测、整升需求、备水差额、误差与起点明细，复核通过后导出 CSV |
+| 疑漏筛查 | 按可调超量门槛从晨间补水量识别疑漏，查实漏水排除、查实加洗原日入模，晚到结论重判后续各日 |
+| 派发与回执 | 整批重判后撤警日停派、生效前已派日照收回执，列出可派与仍待回执的日期 |
 | 早班交班复核 | 记录签核决定和意见，保留运行审计 |
 
 ## 启动
@@ -34,10 +36,12 @@ docker compose exec -T backend python -m scripts.seed_demo
 | `GET /api/spec` | 查看列名、参数范围和模块说明 |
 | `POST /api/datasets` | 提交 `name` 和完整的 `csv` 文本，得到 `id` 和快照摘要 |
 | `GET /api/datasets/{id}` | 检查日期、区段和实测补水量，可用 `offset` 与 `limit` 分页 |
-| `POST /api/runs` | 提交 `dataset_id`、`label` 和 `settings`，空参数对象采用默认配置 |
-| `GET /api/runs/{id}` | 等待 `completed`，查看 `result` 的交班单、回测及拟合截点 |
+| `POST /api/runs` | 提交 `dataset_id`、`label` 和 `settings`，空参数对象采用默认配置；可选 `inputs` 传入核查结论、派发记录与上批疑漏日期用于重判 |
+| `GET /api/runs/{id}` | 等待 `completed`，查看 `result` 的交班单、疑漏筛查、派发清单、回测及拟合截点 |
 | `POST /api/runs/{id}/review` | 复核负责人提交 `decision` 和 `note`，批准值为 `approved` |
-| `GET /api/runs/{id}/export/staging_handover` | 下载批准后的七日备水交班单，其他表使用相应结果键 |
+| `GET /api/runs/{id}/export/staging_handover` | 下载批准后的七日备水交班单，其他表（含 `leak_dispatch`）使用相应结果键 |
+
+重判输入放在 `POST /api/runs` 的 `inputs` 对象中：`verifications` 为 `[{date, outcome}]`，`outcome` 取 `leak`（查实漏水）或 `extra_wash`（查实加洗）；`dispatches` 为 `[{date, dispatched_at?}]`；`previous_alerts` 为上一批次疑漏日期数组。运行结果的 `dispatch` 字段给出当前 `dispatchable`（可派）与 `awaiting`（仍待回执）日期。
 
 从项目根目录生成可直接导入的完整演示 CSV。它与固定 seed 使用同一套数据。
 

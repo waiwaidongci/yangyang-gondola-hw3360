@@ -17,7 +17,8 @@ class HoltWinters:
     observed: int
 
     @classmethod
-    def fit(cls, values: list[float], alpha: float, beta: float, gamma: float) -> "HoltWinters":
+    def seed(cls, values: list[float], alpha: float, beta: float, gamma: float) -> "HoltWinters":
+        """Initialize level, trend and week components from the first two cycles."""
         period = DAYS_PER_WEEK
         first, second = values[:period], values[period:2 * period]
         trend = (fmean(second) - fmean(first)) / period
@@ -27,10 +28,19 @@ class HoltWinters:
             for index, (earlier, later) in enumerate(zip(first, second))
         ]
         level = initial_level + trend * (2 * period - 1)
-        model = cls(alpha, beta, gamma, level, trend, seasonal, 2 * period)
-        for actual in values[2 * period:]:
+        return cls(alpha, beta, gamma, level, trend, seasonal, 2 * period)
+
+    @classmethod
+    def fit(cls, values: list[float], alpha: float, beta: float, gamma: float) -> "HoltWinters":
+        model = cls.seed(values, alpha, beta, gamma)
+        for actual in values[2 * DAYS_PER_WEEK:]:
             model.update(actual)
         return model
+
+    def estimate(self, step: int = 1) -> float:
+        """Point estimate for the day ``step`` days after the last observation."""
+        phase = (self.observed + step - 1) % DAYS_PER_WEEK
+        return max(0.0, self.level + step * self.trend + self.seasonal[phase])
 
     def update(self, actual: float) -> None:
         phase = self.observed % DAYS_PER_WEEK
@@ -41,8 +51,14 @@ class HoltWinters:
         self.seasonal[phase] = self.gamma * (actual - self.level) + (1 - self.gamma) * previous_season
         self.observed += 1
 
+    def advance(self) -> None:
+        """Move to the next weekday without absorbing a reading.
+
+        Only the weekday pointer advances ("照走星期"); level, trend and the seasonal
+        components stay exactly as they were after the last absorbed reading, so a skipped
+        day truly leaves the model untouched ("读数暂不入模").
+        """
+        self.observed += 1
+
     def week_ahead(self) -> list[float]:
-        return [
-            max(0.0, self.level + step * self.trend + self.seasonal[(self.observed + step - 1) % DAYS_PER_WEEK])
-            for step in range(1, DAYS_PER_WEEK + 1)
-        ]
+        return [self.estimate(step) for step in range(1, DAYS_PER_WEEK + 1)]

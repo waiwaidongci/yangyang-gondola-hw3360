@@ -2,6 +2,7 @@
 
 DAYS_PER_WEEK = 7
 MAX_LITERS = 1_000_000
+WEEKDAYS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 COLUMNS = ("date", "split", "liters")
 FIELDS = {"date": "晨间值班日期", "split": "序列用途", "liters": "实测补水量（升）"}
 SETTINGS = [
@@ -9,6 +10,8 @@ SETTINGS = [
     {"key": "beta", "label": "趋势平滑系数", "default": 0.12, "min": 0, "max": 1, "step": 0.01},
     {"key": "gamma", "label": "周季节平滑系数", "default": 0.25, "min": 0, "max": 1, "step": 0.01},
     {"key": "staging_limit_liters", "label": "早班备水上限（升）", "default": 1450,
+     "min": 1, "max": MAX_LITERS, "step": 1},
+    {"key": "leak_threshold_liters", "label": "疑漏超量门槛（升）", "default": 300,
      "min": 1, "max": MAX_LITERS, "step": 1},
 ]
 
@@ -20,6 +23,7 @@ SPEC = {
         "datasets": "晨间补水台账",
         "runs": "季节平滑配置",
         "results": "七日备水交班单",
+        "leaks": "疑漏筛查与派发回执",
         "reviews": "早班交班复核",
     },
     "limitation": "输出为单池七日点预测。降雨、回水设备检修、临时活动及读数漏录需由值班人员单独核查。",

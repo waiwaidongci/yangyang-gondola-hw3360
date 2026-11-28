@@ -4,9 +4,8 @@ from datetime import date
 from math import ceil
 
 from .backtest import ForecastCheck
+from .settings import WEEKDAYS
 from .smoothing import HoltWinters
-
-WEEKDAYS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
 
 def table(key: str, title: str, labels: dict[str, str], rows: list[dict]) -> dict:
@@ -68,3 +67,24 @@ def final_state(model: HoltWinters, first_date: str, last_date: str) -> dict:
          "trend_liters_per_day": model.trend, "seasonal_liters": model.seasonal[(phase - start_phase) % len(WEEKDAYS)]}
         for phase, weekday in enumerate(WEEKDAYS)
     ])
+
+
+def leak_screening(result: dict) -> dict:
+    return table("leak_screening", "疑漏筛查与查实重判", {
+        "date": "值班日期", "weekday": "星期", "estimate_liters": "季节平滑估计（升）",
+        "actual_liters": "晨间实测（升）", "excess_liters": "超量（升）", "threshold_liters": "超量门槛（升）",
+        "verdict": "查实结论", "absorbed": "读数入模", "alert": "本次疑漏", "status": "派发状态",
+        "dispatched_at": "派发时间",
+    }, [day.row() for day in result["days"]])
+
+
+def leak_dispatch(result: dict) -> dict:
+    dispatchable = sorted(result["dispatchable"], key=lambda day: day.date)
+    awaiting = sorted(result["awaiting"], key=lambda day: day.date)
+    rows = [{"group": "可派", **day.row()} for day in dispatchable]
+    rows += [{"group": "仍待回执", **day.row()} for day in awaiting]
+    return table("leak_dispatch", "可派与仍待回执的日期", {
+        "group": "分组", "date": "值班日期", "weekday": "星期", "actual_liters": "晨间实测（升）",
+        "excess_liters": "超量（升）", "threshold_liters": "超量门槛（升）", "status": "派发状态",
+        "dispatched_at": "派发时间",
+    }, rows)
